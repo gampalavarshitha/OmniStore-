@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OmniStore - Microservices E-Commerce</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Notice when opened as raw file:/// -->
+  <div id="file-protocol-banner" style="display: none; background: #fffbeb; border-bottom: 2px solid #f59e0b; color: #92400e; padding: 0.75rem 1.5rem; text-align: center; font-size: 0.95rem; font-weight: 600;">
+    📢 Notice: You opened this page directly as a file. Please open <a href="http://localhost:3000" style="color: #4f46e5; font-weight: 800; text-decoration: underline;">http://localhost:3000</a> in your browser for the full app.
+  </div>
+
+  <!-- Health Bar: Shows microservice status in real-time -->
+  <div class="health-bar" id="health-bar">
+    <span style="font-weight: 700; color: #cbd5e1;" data-i18n="system_status">SYSTEM STATUS:</span>
+    <span class="service-pill"><span class="status-dot" id="dot-gateway"></span> Gateway</span>
+    <span class="service-pill"><span class="status-dot" id="dot-auth"></span> Auth</span>
+    <span class="service-pill"><span class="status-dot" id="dot-product"></span> Product</span>
+    <span class="service-pill"><span class="status-dot" id="dot-cart"></span> Cart</span>
+    <span class="service-pill"><span class="status-dot" id="dot-order"></span> Order</span>
+    <span class="service-pill"><span class="status-dot" id="dot-payment"></span> Payment</span>
+    <span class="service-pill"><span class="status-dot" id="dot-admin"></span> Admin</span>
+  </div>
+
+  <!-- Navbar -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="brand" onclick="switchView('shop')">
+        <span>⚡ OmniStore</span>
+        <span class="brand-badge">Microservices</span>
+      </div>
+
+      <nav class="nav-links">
+        <button class="nav-btn active" id="nav-shop" onclick="switchView('shop')" data-i18n="nav_catalog">Catalog</button>
+        <button class="nav-btn" id="nav-wishlist" onclick="switchView('wishlist')">
+          ❤️ <span data-i18n="nav_wishlist">Wishlist</span> (<span id="wishlist-count">0</span>)
+        </button>
+        <button class="nav-btn" id="nav-orders" onclick="switchView('orders')" data-i18n="nav_orders">My Orders</button>
+        <button class="nav-btn" id="nav-admin" onclick="switchView('admin')" style="display: none;" data-i18n="nav_admin">Admin Panel</button>
+      </nav>
+
+      <div class="auth-actions">
+        <!-- Language Switcher -->
+        <select class="lang-select" id="lang-select" onchange="changeLanguage(this.value)" title="Change Language">
+          <option value="en">🌐 EN</option>
+          <option value="te">🇮🇳 తెలుగు</option>
+          <option value="hi">🇮🇳 हिन्दी</option>
+          <option value="es">🇪🇸 ES</option>
+          <option value="fr">🇫🇷 FR</option>
+        </select>
+
+        <!-- Cart Trigger -->
+        <button class="btn cart-btn" onclick="toggleCart(true)">
+          🛒 <span data-i18n="nav_cart">Cart</span>
+          <span class="cart-badge" id="cart-count">0</span>
+        </button>
+
+        <!-- Dynamic User Status -->
+        <div id="auth-unauthenticated" style="display: flex; gap: 0.5rem;">
+          <button class="btn btn-outline" onclick="openAuthModal('login')" data-i18n="btn_signin">Sign In</button>
+          <button class="btn btn-primary" onclick="openAuthModal('register')" data-i18n="btn_register">Register</button>
+        </div>
+
+        <div id="auth-authenticated" style="display: none; align-items: center; gap: 0.75rem;">
+          <div class="user-badge">
+            <div class="user-avatar" id="user-avatar">U</div>
+            <span id="user-display-name">User</span>
+            <span id="user-role-badge" style="font-size: 0.65rem; background: #e0e7ff; color: #4338ca; padding: 2px 6px; border-radius: 4px; text-transform: uppercase;">User</span>
+          </div>
+          <button class="btn btn-secondary" onclick="handleLogout()" data-i18n="btn_signout">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="main-content">
+
+    <!-- VIEW 1: SHOP & CATALOG -->
+    <section id="view-shop">
+      <!-- Hero Banner -->
+      <div class="hero">
+        <div class="hero-text">
+          <h1 data-i18n="hero_title">Modern Microservices E-Commerce</h1>
+          <p data-i18n="hero_subtitle">Built with independent Auth, Product, Cart, Order, Payment, and Admin services with SQLite local databases, OTP security, and scheduled delivery.</p>
+          <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+            <button class="btn btn-primary" onclick="document.getElementById('products-container').scrollIntoView({ behavior: 'smooth' })" data-i18n="hero_cta">
+              Browse Products ↓
+            </button>
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem; background: rgba(255,255,255,0.14); padding: 0.45rem 0.9rem; border-radius: 999px; font-size: 0.85rem;">
+              🎟️ Use code <strong>SAVE10</strong> or <strong>WELCOME20</strong> at checkout!
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="search-input" data-i18n-placeholder="search_placeholder" placeholder="Search by name, description..." oninput="handleSearch(this.value)">
+        </div>
+
+        <div class="category-pills" id="category-pills">
+          <button class="cat-pill active" onclick="filterCategory('All')">All</button>
+        </div>
+
+        <select class="sort-select" id="sort-select" onchange="handleSort(this.value)">
+          <option value="newest" data-i18n="sort_newest">Sort: Newest First</option>
+          <option value="price_asc" data-i18n="sort_price_asc">Price: Low to High</option>
+          <option value="price_desc" data-i18n="sort_price_desc">Price: High to Low</option>
+          <option value="name_asc" data-i18n="sort_name_asc">Alphabetical: A-Z</option>
+        </select>
+      </div>
+
+      <!-- Products Grid -->
+      <div class="products-grid" id="products-container">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 2: WISHLIST -->
+    <section id="view-wishlist" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <div>
+          <h2 style="font-size: 1.5rem; font-weight: 800;" data-i18n="wishlist_title">My Saved Wishlist</h2>
+          <p style="color: var(--gray-500); font-size: 0.9rem;" data-i18n="wishlist_subtitle">Products you marked as favorite for quick access</p>
+        </div>
+        <button class="btn btn-secondary" onclick="switchView('shop')" data-i18n="btn_back_shop">← Back to Catalog</button>
+      </div>
+      <div class="products-grid" id="wishlist-container"></div>
+    </section>
+
+    <!-- VIEW 3: CUSTOMER ORDER HISTORY -->
+    <section id="view-orders" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <div>
+          <h2 style="font-size: 1.5rem; font-weight: 800;" data-i18n="orders_title">My Order History</h2>
+          <p style="color: var(--gray-500); font-size: 0.9rem;" data-i18n="orders_subtitle">View past transactions, delivery schedule, and tracking status</p>
+        </div>
+        <button class="btn btn-secondary" onclick="loadUserOrders()" data-i18n="btn_refresh_orders">🔄 Refresh Orders</button>
+      </div>
+
+      <div id="orders-list">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 4: ADMIN DASHBOARD -->
+    <section id="view-admin" style="display: none;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+          <h2 style="font-size: 1.75rem; font-weight: 800;" data-i18n="admin_title">Admin Control Center</h2>
+          <p style="color: var(--gray-500); font-size: 0.95rem;" data-i18n="admin_subtitle">Manage catalog products, customer orders, and view platform metrics</p>
+        </div>
+        <button class="btn btn-primary" onclick="openProductModal()" data-i18n="btn_add_product">+ Add New Product</button>
+      </div>
+
+      <!-- Telemetry Stats Cards -->
+      <div class="dashboard-grid">
+        <div class="stat-card">
+          <div class="stat-title" data-i18n="stat_revenue">Total Revenue</div>
+          <div class="stat-value" id="stat-revenue">$0.00</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title" data-i18n="stat_orders">Total Orders</div>
+          <div class="stat-value" id="stat-orders">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title" data-i18n="stat_products">Catalog Products</div>
+          <div class="stat-value" id="stat-products">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-title" data-i18n="stat_users">Registered Users</div>
+          <div class="stat-value" id="stat-users">0</div>
+        </div>
+      </div>
+
+      <!-- Admin Tabs -->
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem;">
+        <button class="btn btn-secondary" id="tab-btn-products" onclick="switchAdminTab('products')">Inventory Products</button>
+        <button class="btn btn-outline" id="tab-btn-orders" onclick="switchAdminTab('orders')">All Orders</button>
+        <button class="btn btn-outline" id="tab-btn-users" onclick="switchAdminTab('users')">Platform Users</button>
+      </div>
+
+      <!-- Tab 1: Products Management Table -->
+      <div id="admin-tab-products" class="table-card">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Product</th>
+              <th>Category</th>
+              <th>Price</th>
+              <th>Stock</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admin-products-tbody">
+            <!-- Rendered dynamically -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Tab 2: Orders Management Table -->
+      <div id="admin-tab-orders" class="table-card" style="display: none;">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer</th>
+              <th>Total</th>
+              <th>Delivery ETA & Slot</th>
+              <th>Status</th>
+              <th>Transaction</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admin-orders-tbody">
+            <!-- Rendered dynamically -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Tab 3: Users Table -->
+      <div id="admin-tab-users" class="table-card" style="display: none;">
+        <table class="custom-table">
+          <thead>
+            <tr>
+              <th>User ID</th>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Created At</th>
+            </tr>
+          </thead>
+          <tbody id="admin-users-tbody">
+            <!-- Rendered dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Slide-Over Shopping Cart Drawer -->
+  <div class="cart-drawer" id="cart-drawer">
+    <div class="cart-header">
+      <h3 style="font-weight: 700; font-size: 1.2rem;" data-i18n="cart_title">Shopping Cart</h3>
+      <button class="close-btn" onclick="toggleCart(false)">&times;</button>
+    </div>
+
+    <div class="cart-body" id="cart-items-container">
+      <!-- Dynamic cart items -->
+    </div>
+
+    <div class="cart-footer">
+      <div class="summary-row">
+        <span data-i18n="cart_subtotal">Subtotal</span>
+        <span id="cart-subtotal">$0.00</span>
+      </div>
+      <div class="summary-row">
+        <span data-i18n="cart_shipping">Estimated Shipping</span>
+        <span id="cart-shipping">$0.00</span>
+      </div>
+      <div class="summary-row total">
+        <span data-i18n="cart_total">Total</span>
+        <span id="cart-total">$0.00</span>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
+        <button class="btn btn-secondary" onclick="clearCart()" style="flex: 1;" data-i18n="btn_clear">Clear</button>
+        <button class="btn btn-primary" onclick="proceedToCheckout()" style="flex: 2;" data-i18n="btn_checkout">Checkout →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTH MODAL (Login & Register) -->
+  <div class="modal-overlay" id="auth-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="auth-modal-title">Sign In to Your Account</h2>
+        <button class="close-btn" onclick="closeAuthModal()">&times;</button>
+      </div>
+
+      <!-- Quick Demo Login Buttons -->
+      <div style="background: var(--gray-50); border: 1px dashed var(--gray-300); padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 1.25rem;">
+        <div style="font-size: 0.75rem; font-weight: 700; color: var(--gray-600); margin-bottom: 0.5rem; text-transform: uppercase;">
+          Quick Sign-In Options:
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.35rem 0.65rem;" onclick="fillDemo('owner')">Varshitha (Owner)</button>
+          <button type="button" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.35rem 0.65rem;" onclick="fillDemo('user')">Demo User</button>
+          <button type="button" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.35rem 0.65rem;" onclick="fillDemo('admin')">Demo Admin</button>
+        </div>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+        <div class="form-group" id="group-name" style="display: none;">
+          <label class="form-label" data-i18n="label_fullname">Full Name</label>
+          <input type="text" class="form-input" id="auth-name" placeholder="e.g. Alex Mercer">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_email">Email Address</label>
+          <input type="email" class="form-input" id="auth-email" required placeholder="user@store.com">
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label class="form-label" data-i18n="label_password">Password</label>
+            <a href="#" onclick="openForgotModal(event)" style="font-size: 0.8rem; color: var(--primary); font-weight: 600; text-decoration: none; margin-bottom: 0.35rem;" data-i18n="link_forgot_password">Forgot Password?</a>
+          </div>
+          <input type="password" class="form-input" id="auth-password" required minlength="6" placeholder="******">
+        </div>
+
+        <div class="form-group" id="group-role" style="display: none;">
+          <label class="form-label">Account Role</label>
+          <select class="form-select" id="auth-role">
+            <option value="user">Regular Customer</option>
+            <option value="admin">Administrator (Access to Admin Panel)</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" id="auth-submit-btn">
+          Sign In
+        </button>
+
+        <div style="text-align: center; margin-top: 1rem; font-size: 0.85rem; color: var(--gray-600);">
+          <span id="auth-toggle-text">Don't have an account?</span>
+          <a href="#" id="auth-toggle-link" onclick="toggleAuthMode(event)" style="color: var(--primary); font-weight: 600; text-decoration: none;">Create one</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FORGOT PASSWORD / EMAIL OTP MODAL -->
+  <div class="modal-overlay" id="forgot-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 data-i18n="forgot_title">Reset Password via Email OTP</h2>
+        <button class="close-btn" onclick="closeForgotModal()">&times;</button>
+      </div>
+
+      <!-- Step 1: Enter Email -->
+      <form id="forgot-step1-form" onsubmit="handleSendOtp(event)">
+        <p style="font-size: 0.88rem; color: var(--gray-600); margin-bottom: 1rem;" data-i18n="forgot_desc">
+          Enter your registered email address and we will send a 6-digit OTP code to verify your identity.
+        </p>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_email">Email Address</label>
+          <input type="email" class="form-input" id="forgot-email" required placeholder="gampalavarshitha2@gmail.com">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;" id="send-otp-btn" data-i18n="btn_send_otp">
+          Send Verification OTP
+        </button>
+      </form>
+
+      <!-- Step 2: Enter OTP & New Password -->
+      <form id="forgot-step2-form" onsubmit="handleResetPassword(event)" style="display: none;">
+        <!-- Local Inbox Preview when SMTP is not configured -->
+        <div id="otp-inbox-preview" class="otp-inbox-box" style="display: none;">
+          <div style="font-weight: 700; color: #166534;">📩 Simulated Email Received</div>
+          <div style="font-size: 0.8rem; color: #15803d;">To: <span id="otp-preview-email"></span></div>
+          <div style="margin-top: 0.35rem;">Your 6-Digit OTP Code:</div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="otp-code-pill" id="otp-preview-code">000000</span>
+            <button type="button" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;" onclick="autoFillOtp()">Auto-Fill OTP</button>
+          </div>
+          <div style="font-size: 0.72rem; color: #166534; margin-top: 0.35rem;">
+            (To send to your real Gmail inbox too, add a 16-char Gmail App Password in <code>auth-service/smtp.config.json</code>)
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label class="form-label" data-i18n="label_otp">6-Digit OTP Code</label>
+            <span id="otp-timer" style="font-size: 0.78rem; font-weight: 600; color: var(--primary);">10:00</span>
+          </div>
+          <input type="text" class="form-input" id="forgot-otp" required maxlength="6" placeholder="123456" style="letter-spacing: 3px; font-weight: 700;">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_new_password">New Password</label>
+          <input type="password" class="form-input" id="forgot-new-password" required minlength="6" placeholder="Minimum 6 characters">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_confirm_password">Confirm New Password</label>
+          <input type="password" class="form-input" id="forgot-confirm-password" required minlength="6" placeholder="Re-enter new password">
+        </div>
+
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="button" class="btn btn-secondary" onclick="backToForgotStep1()" style="flex: 1;">Back</button>
+          <button type="submit" class="btn btn-primary" style="flex: 2;" id="reset-pwd-btn" data-i18n="btn_reset_password">Verify & Reset Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PRODUCT QUICK VIEW MODAL -->
+  <div class="modal-overlay" id="quickview-modal">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h2 id="qv-title">Product Details</h2>
+        <button class="close-btn" onclick="closeQuickView()">&times;</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: start;">
+        <img id="qv-img" src="" alt="" style="width: 100%; height: 220px; object-fit: cover; border-radius: var(--radius-md); background: var(--gray-100);">
+        <div>
+          <span id="qv-cat" class="brand-badge" style="background: var(--primary-light); color: var(--primary);">Category</span>
+          <div id="qv-price" style="font-size: 1.5rem; font-weight: 800; color: var(--gray-900); margin: 0.5rem 0;">$0.00</div>
+          <div id="qv-rating" style="font-size: 0.85rem; color: #d97706; font-weight: 600; margin-bottom: 0.5rem;">★★★★★ 4.8 (124 reviews)</div>
+          <div id="qv-eta" class="delivery-eta">🚚 Standard Delivery: 3-5 days</div>
+          <div id="qv-stock" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.75rem;"></div>
+          <p id="qv-desc" style="font-size: 0.88rem; color: var(--gray-600); line-height: 1.5;"></p>
+        </div>
+      </div>
+      <div style="display: flex; gap: 0.75rem; margin-top: 1.25rem;">
+        <button class="btn btn-outline" id="qv-wish-btn" style="flex: 1;">❤️ Wishlist</button>
+        <button class="btn btn-primary" id="qv-add-btn" style="flex: 2;">+ Add to Cart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKOUT & PAYMENT MODAL -->
+  <div class="modal-overlay" id="checkout-modal">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h2 data-i18n="checkout_title">Secure Checkout & Delivery</h2>
+        <button class="close-btn" onclick="closeCheckoutModal()">&times;</button>
+      </div>
+
+      <form id="checkout-form" onsubmit="handleCheckoutSubmit(event)">
+        <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--gray-800);" data-i18n="checkout_step1">1. Delivery Information</h4>
+        <div class="form-group">
+          <label class="form-label">Street Address</label>
+          <input type="text" class="form-input" id="ship-address" required placeholder="123 Tech Avenue, Apt 4B">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="form-group">
+            <label class="form-label">City</label>
+            <input type="text" class="form-input" id="ship-city" required placeholder="Hyderabad">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Postal / ZIP Code</label>
+            <input type="text" class="form-input" id="ship-zip" required placeholder="500001">
+          </div>
+        </div>
+
+        <h4 style="font-size: 0.95rem; font-weight: 700; margin: 0.75rem 0 0.6rem; color: var(--gray-800);" data-i18n="checkout_delivery_title">2. Delivery Speed & Time Slot</h4>
+        <div class="delivery-options">
+          <button type="button" class="delivery-card selected" id="deliv-standard" onclick="selectDeliverySpeed('standard')">
+            <div class="delivery-card-title">Standard</div>
+            <div class="delivery-card-eta">3–5 Business Days</div>
+            <div class="delivery-card-price" id="price-deliv-standard">Free / $9.99</div>
+          </button>
+          <button type="button" class="delivery-card" id="deliv-express" onclick="selectDeliverySpeed('express')">
+            <div class="delivery-card-title">⚡ Express</div>
+            <div class="delivery-card-eta">1–2 Business Days</div>
+            <div class="delivery-card-price">$14.99</div>
+          </button>
+          <button type="button" class="delivery-card" id="deliv-sameday" onclick="selectDeliverySpeed('sameday')">
+            <div class="delivery-card-title">🚀 Priority</div>
+            <div class="delivery-card-eta">Today / Tomorrow</div>
+            <div class="delivery-card-price">$24.99</div>
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="form-group">
+            <label class="form-label" data-i18n="label_delivery_slot">Preferred Delivery Time</label>
+            <select class="form-select" id="delivery-slot" onchange="recalculateCheckoutTotals()">
+              <option value="Morning (9 AM - 12 PM)">Morning (9 AM - 12 PM)</option>
+              <option value="Afternoon (12 PM - 4 PM)" selected>Afternoon (12 PM - 4 PM)</option>
+              <option value="Evening (4 PM - 8 PM)">Evening (4 PM - 8 PM)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Promo Coupon Code</label>
+            <div style="display: flex; gap: 0.35rem;">
+              <input type="text" class="form-input" id="coupon-code" placeholder="SAVE10 / WELCOME20">
+              <button type="button" class="btn btn-secondary" onclick="applyCoupon()" style="padding: 0 0.75rem;">Apply</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="delivery-eta" id="checkout-eta-preview" style="width: 100%; justify-content: center; margin-bottom: 0.75rem;">
+          🚚 Estimated Delivery: Calculating...
+        </div>
+
+        <h4 style="font-size: 0.95rem; font-weight: 700; margin: 0.5rem 0 0.6rem; color: var(--gray-800);" data-i18n="checkout_step3">3. Payment Method</h4>
+        <div class="form-group">
+          <select class="form-select" id="pay-method" onchange="handlePaymentMethodChange(this.value)">
+            <option value="credit_card">Credit / Debit Card</option>
+            <option value="upi">UPI / Instant Transfer</option>
+            <option value="cod">Cash on Delivery</option>
+          </select>
+        </div>
+
+        <!-- Card Inputs -->
+        <div id="card-fields">
+          <div class="form-group">
+            <label class="form-label">Card Number</label>
+            <input type="text" class="form-input" id="pay-card-num" placeholder="4532 &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; 8892" value="4532 9876 5432 8892">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="form-group">
+              <label class="form-label">Expiry (MM/YY)</label>
+              <input type="text" class="form-input" id="pay-card-exp" placeholder="12/28" value="12/28">
+            </div>
+            <div class="form-group">
+              <label class="form-label">CVV</label>
+              <input type="password" class="form-input" id="pay-card-cvv" placeholder="888" value="888">
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Summary Preview -->
+        <div style="background: var(--gray-100); padding: 0.85rem; border-radius: var(--radius-sm); margin: 0.75rem 0;">
+          <div class="summary-row" id="checkout-discount-row" style="display: none; color: var(--success); font-weight: 600;">
+            <span>Coupon Discount:</span>
+            <span id="checkout-discount-amount">-$0.00</span>
+          </div>
+          <div class="summary-row">
+            <span>Delivery Fee:</span>
+            <span id="checkout-delivery-fee">$0.00</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 1.05rem; border-top: 1px solid var(--gray-300); padding-top: 0.4rem; margin-top: 0.4rem;">
+            <span>Total Payable:</span>
+            <span id="checkout-payable-total">$0.00</span>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;" id="checkout-submit-btn">
+          Authorize & Place Order
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADMIN PRODUCT CREATE/EDIT MODAL -->
+  <div class="modal-overlay" id="product-modal">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h2 id="product-modal-title">Add New Product</h2>
+        <button class="close-btn" onclick="closeProductModal()">&times;</button>
+      </div>
+
+      <form id="product-form" onsubmit="handleProductSubmit(event)">
+        <input type="hidden" id="prod-id">
+
+        <div class="form-group">
+          <label class="form-label">Product Name *</label>
+          <input type="text" class="form-input" id="prod-name" required placeholder="e.g. Wireless Gaming Mouse">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Category *</label>
+          <input type="text" class="form-input" id="prod-category" required placeholder="Electronics, Footwear, Fashion...">
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div class="form-group">
+            <label class="form-label">Price ($) *</label>
+            <input type="number" step="0.01" class="form-input" id="prod-price" required placeholder="49.99">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Stock Units *</label>
+            <input type="number" class="form-input" id="prod-stock" required placeholder="50">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Image URL</label>
+          <input type="url" class="form-input" id="prod-image" placeholder="https://images.unsplash.com/...">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-textarea" id="prod-desc" rows="3" placeholder="Detailed product specifications..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+          Save Product
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
